@@ -1,0 +1,5 @@
+# Originals stay out of git: they are large and can carry GPS location. Descriptions are kept.
+photos-original/*/*
+!photos-original/*/event.md
+.netlify
+.claude
