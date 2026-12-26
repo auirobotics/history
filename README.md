@@ -12,12 +12,13 @@ Every club event in order, with its photos.
    Place: Alexandria, Egypt
    Dates: 12 to 14 April 2018
    Result: 1st place
+   Video: https://www.instagram.com/p/... (the university's video)
    booth.jpg: Caption for that photo
 
    How it went. Leave a blank line between paragraphs.
    ```
 
-4. Run `node build.mjs` (needs Node 24+ and libvips), then publish the `site/` folder.
+4. Run `node build.mjs` (needs Node 24+ and libvips), then commit and push. Netlify publishes `site/` by itself.
 
 ## Remove a photo
 

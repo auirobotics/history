@@ -52,6 +52,7 @@ function loadEvent(folder) {
   const out = join(PHOTOS, event.slug);
   if (!existsSync(join(dir, 'event.md'))) throw new Error(`"${folder}" has no event.md`);
   const { fields, story } = parseEvent(readFileSync(join(dir, 'event.md'), 'utf8'));
+  if (fields.video && !/^https:\/\//.test(fields.video)) throw new Error(`${folder}: Video must be an https:// link`);
   if (!story.length) console.warn(`! ${folder}: no description yet`);
 
   mkdirSync(out, { recursive: true });
@@ -76,7 +77,7 @@ function loadEvent(folder) {
     const url = `photos/${encodeURIComponent(event.slug)}/${encodeURIComponent(name)}`;
     return { full: `${url}.webp`, thumb: `${url}.thumb.webp`, width: size('width'), height: size('height'), caption: fields[name] ?? '', alt: fields[name] || `${event.title}, photo ${i + 1} of ${names.length}` };
   });
-  return { ...event, date: fields.dates || event.date, place: fields.place, result: fields.result, story, photos };
+  return { ...event, date: fields.dates || event.date, place: fields.place, result: fields.result, video: fields.video, story, photos };
 }
 
 const img = (p) => `<img src="${p.thumb}" width="${p.width}" height="${p.height}" loading="lazy" alt="${esc(p.alt)}">`;
@@ -93,6 +94,7 @@ const renderEvent = (e) => `
             <div class="event-story">
               ${e.place ? `<p class="event-place">${esc(e.place)}</p>` : ''}
               ${e.story.map((p) => `<p>${esc(p)}</p>`).join('\n              ')}
+              ${e.video ? `<p><a href="${esc(e.video)}">Watch the university’s video of ${esc(e.title)}</a></p>` : ''}
             </div>
             ${e.photos.length ? `<ul class="photos">
               ${e.photos.map((p) => `<li style="--ratio:${(p.width / p.height).toFixed(4)}"><a href="${p.full}" data-caption="${esc(p.caption)}">${img(p)}</a>${p.caption ? `<p>${esc(p.caption)}</p>` : ''}</li>`).join('\n              ')}
