@@ -53,9 +53,10 @@ summary:hover h3 { text-decoration: underline; text-decoration-thickness: 1px; t
 /* Each photo grows in proportion to its shape, so rows line up without cropping. */
 .photos { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; padding: 0; list-style: none; }
 .photos::after { content: ''; flex: 1000 0 0; }
-.photos li { flex: var(--ratio) 1 calc(var(--ratio) * 280px); max-width: calc(var(--ratio) * 440px); }
+.photos li { flex: var(--ratio) 1 calc(var(--ratio) * 240px); max-width: calc(var(--ratio) * 440px); }
+.photos li:has(video) { min-width: 240px; }
 .photos a { display: block; }
-.photos img { width: 100%; background: var(--rule); }
+.photos img, .photos video { display: block; width: 100%; height: auto; background: var(--rule); }
 .photos p { margin-top: 8px; font-size: 14px; line-height: 1.5; color: var(--muted); }
 
 footer { display: flex; justify-content: space-between; gap: 24px; padding: 40px var(--gutter); background: #000; color: #fff; }

@@ -6,6 +6,7 @@ import { join } from 'node:path';
 const SOURCE = 'photos-original';
 const PHOTOS = 'site/photos';
 const IMAGE = /\.(jpe?g|png|webp|heic|heif|avif|tiff?)$/i;
+const VIDEO = /\.(mp4|mov|webm)$/i;
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 const esc = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -38,12 +39,21 @@ export function parseEvent(text) {
   return { fields, story: story.map((p) => p.trim()) };
 }
 
-function compress(source, output, size) {
+function convert(source, output, command, args) {
   const { mtime } = statSync(source);
   if (existsSync(output) && Math.abs(statSync(output).mtimeMs - mtime.getTime()) < 1000) return;
-  // keep=none drops EXIF, including GPS location.
-  execFileSync('vipsthumbnail', [source, '--size', `${size}x${size}>`, '--output-profile', 'srgb', '--path', `${join(process.cwd(), output)}[Q=82,keep=none]`], { stdio: 'pipe' });
+  execFileSync(command, args, { stdio: 'pipe' });
   utimesSync(output, mtime, mtime);
+}
+
+// keep=none drops EXIF, including GPS location.
+const compress = (source, output, size) => convert(source, output, 'vipsthumbnail', [source, '--size', `${size}x${size}>`, '--output-profile', 'srgb', '--path', `${join(process.cwd(), output)}[Q=82,keep=none]`]);
+
+// -map_metadata -1 drops the location phones save in videos.
+function compressVideo(source, output) {
+  const scale = "scale='min(1280,iw)':'min(1280,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2";
+  convert(source, `${output}.mp4`, 'ffmpeg', ['-y', '-i', source, '-map_metadata', '-1', '-vf', scale, '-c:v', 'libx264', '-crf', '26', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '96k', '-movflags', '+faststart', `${output}.mp4`]);
+  convert(source, `${output}.jpg`, 'ffmpeg', ['-y', '-i', `${output}.mp4`, '-frames:v', '1', '-q:v', '4', `${output}.jpg`]);
 }
 
 function loadEvent(folder) {
@@ -59,28 +69,34 @@ function loadEvent(folder) {
   const sources = new Set();
   for (const file of readdirSync(dir)) {
     if (file === 'event.md' || file.startsWith('.')) continue;
-    if (!IMAGE.test(file)) { console.warn(`! ${folder}/${file}: not a photo, skipped`); continue; }
+    if (!IMAGE.test(file) && !VIDEO.test(file)) { console.warn(`! ${folder}/${file}: not a photo or video, skipped`); continue; }
     const name = slugify(file);
-    if (sources.has(name)) throw new Error(`${folder}: two photos are both named like "${file}", rename one`);
+    if (sources.has(name)) throw new Error(`${folder}: two files are both named like "${file}", rename one`);
     sources.add(name);
+    if (VIDEO.test(file)) { compressVideo(join(dir, file), join(out, name)); continue; }
     compress(join(dir, file), join(out, `${name}.webp`), 2000);
     compress(join(dir, file), join(out, `${name}.thumb.webp`), 900);
   }
 
   // List the web copies, not the originals, so the site still builds on a computer without them.
-  const names = readdirSync(out).filter((f) => f.endsWith('.webp') && !f.endsWith('.thumb.webp')).map((f) => f.slice(0, -5))
-    .sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
-  const missing = names.filter((n) => !sources.has(n));
+  const published = readdirSync(out).sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
+  const names = published.filter((f) => f.endsWith('.webp') && !f.endsWith('.thumb.webp')).map((f) => f.slice(0, -5));
+  const clips = published.filter((f) => f.endsWith('.mp4')).map((f) => f.slice(0, -4));
+  const missing = [...names, ...clips].filter((n) => !sources.has(n));
   if (missing.length) console.warn(`! ${folder}: still published but no original here: ${missing.join(', ')}. To unpublish, delete them from ${out}`);
+  const size = (file, axis) => Number(execFileSync('vipsheader', ['-f', axis, join(out, file)], { stdio: 'pipe' }));
+  const urlOf = (name) => `photos/${encodeURIComponent(event.slug)}/${encodeURIComponent(name)}`;
+  const videos = clips.map((name) => ({ url: urlOf(name), width: size(`${name}.jpg`, 'width'), height: size(`${name}.jpg`, 'height'), caption: fields[name] ?? '' }));
   const photos = names.map((name, i) => {
-    const size = (axis) => Number(execFileSync('vipsheader', ['-f', axis, join(out, `${name}.thumb.webp`)], { stdio: 'pipe' }));
-    const url = `photos/${encodeURIComponent(event.slug)}/${encodeURIComponent(name)}`;
-    return { full: `${url}.webp`, thumb: `${url}.thumb.webp`, width: size('width'), height: size('height'), caption: fields[name] ?? '', alt: fields[name] || `${event.title}, photo ${i + 1} of ${names.length}` };
+    const url = urlOf(name);
+    return { full: `${url}.webp`, thumb: `${url}.thumb.webp`, width: size(`${name}.thumb.webp`, 'width'), height: size(`${name}.thumb.webp`, 'height'), caption: fields[name] ?? '', alt: fields[name] || `${event.title}, photo ${i + 1} of ${names.length}` };
   });
-  return { ...event, date: fields.dates || event.date, place: fields.place, result: fields.result, video: fields.video, story, photos };
+  return { ...event, date: fields.dates || event.date, place: fields.place, result: fields.result, video: fields.video, story, photos, videos };
 }
 
 const img = (p) => `<img src="${p.thumb}" width="${p.width}" height="${p.height}" loading="lazy" alt="${esc(p.alt)}">`;
+
+const item = (m, media) => `<li style="--ratio:${(m.width / m.height).toFixed(4)}">${media}${m.caption ? `<p>${esc(m.caption)}</p>` : ''}</li>`;
 
 const renderEvent = (e) => `
         <details class="event" id="${esc(e.slug)}">
@@ -96,8 +112,11 @@ const renderEvent = (e) => `
               ${e.story.map((p) => `<p>${esc(p)}</p>`).join('\n              ')}
               ${e.video ? `<p><a href="${esc(e.video)}">Watch the university’s video of ${esc(e.title)}</a></p>` : ''}
             </div>
-            ${e.photos.length ? `<ul class="photos">
-              ${e.photos.map((p) => `<li style="--ratio:${(p.width / p.height).toFixed(4)}"><a href="${p.full}" data-caption="${esc(p.caption)}">${img(p)}</a>${p.caption ? `<p>${esc(p.caption)}</p>` : ''}</li>`).join('\n              ')}
+            ${e.photos.length || e.videos.length ? `<ul class="photos">
+              ${[
+                ...e.photos.map((p) => item(p, `<a href="${p.full}" data-caption="${esc(p.caption)}">${img(p)}</a>`)),
+                ...e.videos.map((v) => item(v, `<video src="${v.url}.mp4" poster="${v.url}.jpg" width="${v.width}" height="${v.height}" controls playsinline preload="none" aria-label="${esc(v.caption || `${e.title}, video`)}"></video>`)),
+              ].join('\n              ')}
             </ul>` : ''}
           </div>
         </details>`;
@@ -153,5 +172,5 @@ if (import.meta.main) {
   const slugs = events.map((e) => e.slug);
   for (const old of readdirSync(PHOTOS)) if (!slugs.includes(old)) console.warn(`! ${PHOTOS}/${old} belongs to no event but would still be published. Delete it if the event was renamed or removed`);
   writeFileSync('site/index.html', render(events));
-  console.log(`Built ${events.length} events, ${events.reduce((n, e) => n + e.photos.length, 0)} photos`);
+  console.log(`Built ${events.length} events, ${events.reduce((n, e) => n + e.photos.length, 0)} photos, ${events.reduce((n, e) => n + e.videos.length, 0)} videos`);
 }
