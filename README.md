@@ -1,6 +1,6 @@
 # history.auirobotics.com
 
-Every club event in order, with its photos.
+Every club event, newest first, with its photos.
 
 ## Add an event
 

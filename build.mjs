@@ -144,7 +144,7 @@ function render(events) {
   <header class="masthead">
     <a class="logo" href="https://auirobotics.com/"><img src="brand/aui-logo-white.png" width="180" alt="AUI Robotics Club home"></a>
     <h1>From our first ROV to&nbsp;today.</h1>
-    <p>Our events in order. Open one to see how it went.</p>
+    <p>Our events, newest first. Open one to see how it went.</p>
   </header>
   <nav class="years" aria-label="Jump to a year">${years.map((y) => `<a href="#y${y}">${y}</a>`).join('')}</nav>
   <main id="timeline">
@@ -168,7 +168,7 @@ function render(events) {
 if (import.meta.main) {
   process.chdir(import.meta.dirname);
   const folders = readdirSync(SOURCE, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
-  const events = folders.map(loadEvent).sort((a, b) => a.sort.localeCompare(b.sort) || a.title.localeCompare(b.title));
+  const events = folders.map(loadEvent).sort((a, b) => b.sort.localeCompare(a.sort) || a.title.localeCompare(b.title));
   const slugs = events.map((e) => e.slug);
   for (const old of readdirSync(PHOTOS)) if (!slugs.includes(old)) console.warn(`! ${PHOTOS}/${old} belongs to no event but would still be published. Delete it if the event was renamed or removed`);
   writeFileSync('site/index.html', render(events));
