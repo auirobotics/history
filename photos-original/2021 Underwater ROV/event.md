@@ -1,4 +1,5 @@
 Place: Al Akhawayn University, Ifrane
+Dates: 5 to 7 August 2021
 1-team.jpeg: The team around the ROV
 2-by-torchlight.jpeg: Wiring by torchlight
 3-wiring.jpeg: Connecting the thrusters

@@ -1,4 +1,5 @@
 Place: Al Akhawayn University, Ifrane
+Dates: 17 to 22 May 2021
 1-building.jpeg: Building the frame
 2-late-night.jpeg: Working late in the lab
 3-rollers.jpeg: Rubber band rollers that lift the balls
