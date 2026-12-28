@@ -53,7 +53,8 @@ const compress = (source, output, size) => convert(source, output, 'vipsthumbnai
 function compressVideo(source, output) {
   const scale = "scale='min(1280,iw)':'min(1280,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2";
   convert(source, `${output}.mp4`, 'ffmpeg', ['-y', '-i', source, '-map_metadata', '-1', '-vf', scale, '-c:v', 'libx264', '-crf', '26', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '96k', '-movflags', '+faststart', `${output}.mp4`]);
-  convert(source, `${output}.jpg`, 'ffmpeg', ['-y', '-i', `${output}.mp4`, '-frames:v', '1', '-q:v', '4', `${output}.jpg`]);
+  // thumbnail picks a typical frame; some videos open on a black one.
+  convert(source, `${output}.jpg`, 'ffmpeg', ['-y', '-i', `${output}.mp4`, '-vf', 'thumbnail', '-frames:v', '1', '-q:v', '4', `${output}.jpg`]);
 }
 
 function loadEvent(folder) {
